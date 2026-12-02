@@ -106,7 +106,15 @@ a{color:var(--gold)}
 /* Paste the TMDB API key between the quotes below to switch on film search for everyone who opens the app. */
 var BUILT_IN_TMDB_KEY='a9ccba97c9f0792effef5d0a53d2140c';
 var KEY='ruis-list-v1';
-function tk(){return (D&&D.settings&&D.settings.tmdbKey)||BUILT_IN_TMDB_KEY||''}
+function tk(){return BUILT_IN_TMDB_KEY||(D&&D.settings&&D.settings.tmdbKey)||''}
+var TMDB_HOSTS=['https://api.themoviedb.org/3','https://api.tmdb.org/3'];
+function tmdbGet(path,qs){
+  function attempt(i){
+    return fetch(TMDB_HOSTS[i]+path+'?api_key='+encodeURIComponent(tk())+(qs||'')).then(function(r){if(!r.ok){var e=new Error('HTTP '+r.status);e.http=r.status;throw e}return r.json()}).catch(function(e){if(!e.http&&i+1<TMDB_HOSTS.length)return attempt(i+1);throw e});
+  }
+  return attempt(0);
+}
+function tmdbWhy(e){if(e&&e.http===401)return 'the key was refused (401)';if(e&&e.http===429)return 'too many searches, wait a moment (429)';if(e&&e.http)return 'the film database answered with error '+e.http;return 'this phone could not reach the film database ('+((e&&e.message)||'network error')+')'}
 var GENRES=['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Fantasy','Horror','Musical','Mystery','Romance','Sci-Fi','Thriller','War','Western','Other'];
 var WHERE=['Cinema','Home','Streaming','Plane','Other'];
 var DEFAULT_CATS=['Best Picture','Best Director','Best Actor','Best Actress','Best Supporting Actor','Best Supporting Actress','Best Screenplay','Best Cinematography','Best Score','Best Rewatch','Biggest Surprise','Biggest Disappointment'];
@@ -234,21 +242,21 @@ function confirmBox(msg,yes,fn){
 /* ---------- Online search (optional) ---------- */
 function tmdbSearch(){
   var q=val('tq');var box=document.getElementById('tres');if(!q||!box)return;box.innerHTML='<div class="note">Searching…</div>';
-  fetch('https://api.themoviedb.org/3/search/movie?api_key='+encodeURIComponent(D.settings.tmdbKey)+'&query='+encodeURIComponent(q)).then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(j){
+  tmdbGet('/search/movie','&query='+encodeURIComponent(q)).then(function(j){
     var rs=(j.results||[]).slice(0,6);if(!rs.length){box.innerHTML='<div class="note">Nothing found. Fill it in by hand below.</div>';return}
     box.innerHTML=rs.map(function(m){return '<button data-act="tmdb-pick" data-mid="'+m.id+'">'+esc(m.title)+(m.release_date?' <span style="color:var(--mute)">('+esc(m.release_date.slice(0,4))+')</span>':'')+'</button>'}).join('');
-  }).catch(function(){box.innerHTML='<div class="note">Search failed. Check the key in Settings, or fill it in by hand.</div>'});
+  }).catch(function(e){box.innerHTML='<div class="note">Search failed: '+esc(tmdbWhy(e))+'. You can still fill it in by hand.</div>'});
 }
 function tmdbPick(id){
   var box=document.getElementById('tres');
-  fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(tk())+'&append_to_response=credits').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(m){
+  tmdbGet('/movie/'+encodeURIComponent(id),'&append_to_response=credits').then(function(m){
     var set=function(i,v){var e=document.getElementById(i);if(e&&v!=null)e.value=v};
     set('f-title',m.title||'');set('f-year',(m.release_date||'').slice(0,4));set('f-runtime',m.runtime||'');
     var crew=(m.credits&&m.credits.crew)||[];set('f-director',crew.filter(function(c){return c.job==='Director'}).map(function(c){return c.name}).join(', '));
     var cast=(m.credits&&m.credits.cast)||[];set('f-cast',cast.slice(0,5).map(function(c){return c.name}).join(', '));
     var g=(m.genres||[]).map(function(x){return x.name==='Science Fiction'?'Sci-Fi':x.name});var hit=g.filter(function(x){return GENRES.indexOf(x)>=0})[0];if(hit)set('f-genre',hit);
     draft.poster=m.poster_path?'https://image.tmdb.org/t/p/w342'+m.poster_path:'';draft.tmdbId=m.id;if(box)box.innerHTML='<div class="note">Filled in. Check the details, then rate it.</div>';
-  }).catch(function(){if(box)box.innerHTML='<div class="note">Could not load that film. Fill it in by hand.</div>'});
+  }).catch(function(e){if(box)box.innerHTML='<div class="note">Could not load that film: '+esc(tmdbWhy(e))+'. Fill it in by hand.</div>'});
 }
 
 /* ---------- Watchlist ---------- */
