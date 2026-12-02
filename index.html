@@ -9,6 +9,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rui's List">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%23000'/%3E%3Cpath d='M50 14l9 24 26 1-20 16 7 25-22-14-22 14 7-25-20-16 26-1z' fill='%23d4af37'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700&display=swap">
@@ -101,7 +103,10 @@ a{color:var(--gold)}
 <script>
 (function(){
 'use strict';
+/* Paste the TMDB API key between the quotes below to switch on film search for everyone who opens the app. */
+var BUILT_IN_TMDB_KEY='a9ccba97c9f0792effef5d0a53d2140c';
 var KEY='ruis-list-v1';
+function tk(){return (D&&D.settings&&D.settings.tmdbKey)||BUILT_IN_TMDB_KEY||''}
 var GENRES=['Action','Adventure','Animation','Comedy','Crime','Documentary','Drama','Fantasy','Horror','Musical','Mystery','Romance','Sci-Fi','Thriller','War','Western','Other'];
 var WHERE=['Cinema','Home','Streaming','Plane','Other'];
 var DEFAULT_CATS=['Best Picture','Best Director','Best Actor','Best Actress','Best Supporting Actor','Best Supporting Actress','Best Screenplay','Best Cinematography','Best Score','Best Rewatch','Biggest Surprise','Biggest Disappointment'];
@@ -186,7 +191,7 @@ function openFilm(f,fromWatch){
   var isNew=!draft.id;
   var h='<div class="sheet-bg" data-act="close-bg"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sh-t">'
    +'<div class="row" style="justify-content:space-between"><h2 id="sh-t">'+(isNew?'Add a film':'Edit film')+'</h2><button class="x" data-act="close" aria-label="Close">×</button></div>';
-  if(D.settings.tmdbKey)h+='<label class="lab" for="tq">Find it online</label><div class="row"><input class="field grow" id="tq" type="search" placeholder="Type a title" value="'+esc(draft.title)+'"><button class="btn" data-act="tmdb">Search</button></div><div class="results" id="tres"></div>';
+  if(tk())h+='<label class="lab" for="tq">Find it online</label><div class="row"><input class="field grow" id="tq" type="search" placeholder="Type a title" value="'+esc(draft.title)+'"><button class="btn" data-act="tmdb">Search</button></div><div class="results" id="tres"></div>';
   h+='<label class="lab" for="f-title">Title</label><input class="field" id="f-title" value="'+esc(draft.title)+'" autocomplete="off">'
    +'<div class="two"><div><label class="lab" for="f-year">Release year</label><input class="field" id="f-year" inputmode="numeric" value="'+esc(draft.year)+'"></div><div><label class="lab" for="f-runtime">Runtime (min)</label><input class="field" id="f-runtime" inputmode="numeric" value="'+esc(draft.runtime)+'"></div></div>'
    +'<label class="lab" for="f-director">Director</label><input class="field" id="f-director" value="'+esc(draft.director)+'">'
@@ -200,7 +205,7 @@ function openFilm(f,fromWatch){
    +'<label class="lab" for="f-review">Review</label><textarea class="field" id="f-review" placeholder="A line or a full essay">'+esc(draft.review)+'</textarea>'
    +'<div class="row" style="margin-top:18px"><button class="btn gold grow" data-act="save-film">Save</button>'+(isNew?'':'<button class="btn danger" data-act="del-film">Delete</button>')+'</div></div></div>';
   document.getElementById('overlay').innerHTML=h;
-  var t=document.getElementById(D.settings.tmdbKey&&isNew?'tq':'f-title');if(t&&isNew)t.focus();
+  var t=document.getElementById(tk()&&isNew?'tq':'f-title');if(t&&isNew)t.focus();
 }
 function closeSheet(){document.getElementById('overlay').innerHTML='';draft=null}
 function val(id){var e=document.getElementById(id);return e?e.value.trim():''}
@@ -236,7 +241,7 @@ function tmdbSearch(){
 }
 function tmdbPick(id){
   var box=document.getElementById('tres');
-  fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(D.settings.tmdbKey)+'&append_to_response=credits').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(m){
+  fetch('https://api.themoviedb.org/3/movie/'+encodeURIComponent(id)+'?api_key='+encodeURIComponent(tk())+'&append_to_response=credits').then(function(r){if(!r.ok)throw new Error(r.status);return r.json()}).then(function(m){
     var set=function(i,v){var e=document.getElementById(i);if(e&&v!=null)e.value=v};
     set('f-title',m.title||'');set('f-year',(m.release_date||'').slice(0,4));set('f-runtime',m.runtime||'');
     var crew=(m.credits&&m.credits.crew)||[];set('f-director',crew.filter(function(c){return c.job==='Director'}).map(function(c){return c.name}).join(', '));
@@ -308,7 +313,7 @@ function viewStats(){
 function viewMore(){
   var h=head('Settings','Backup, search and housekeeping');
   h+='<section class="block"><h2>Backup</h2><div class="note">Everything lives on this device only. If you clear your browser data or change phone, it is gone unless you saved a backup first. Export one now and then.</div><div class="row" style="flex-wrap:wrap"><button class="btn gold" data-act="export">Export backup</button><label class="btn" style="display:inline-flex;align-items:center">Import backup<input id="imp" type="file" accept="application/json,.json" style="position:absolute;width:1px;height:1px;opacity:0"></label></div></section>';
-  h+='<section class="block"><h2>Online film search</h2><div class="note">Optional. With a free key from <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>, adding a film fills in the year, director, cast and poster for you. Without it, you type them in.</div><label class="lab" for="tk">TMDB API key</label><div class="row"><input class="field grow" id="tk" value="'+esc(D.settings.tmdbKey)+'" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-act="key">Save</button></div><div class="note">This product uses the TMDB API but is not endorsed or certified by TMDB.</div></section>';
+  h+='<section class="block"><h2>Online film search</h2>'+(BUILT_IN_TMDB_KEY?'<div class="note">Film search is on. When you add a film, type the title and the year, director, cast and poster fill in by themselves.</div>':'<div class="note">Optional. With a free key from <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">themoviedb.org</a>, adding a film fills in the year, director, cast and poster for you. Without it, you type them in.</div><label class="lab" for="tk">TMDB API key</label><div class="row"><input class="field grow" id="tk" value="'+esc(D.settings.tmdbKey)+'" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn" data-act="key">Save</button></div>')+'<div class="note">This product uses the TMDB API but is not endorsed or certified by TMDB.</div></section>';
   h+='<section class="block"><h2>Put it on your home screen</h2><div class="note">On iPhone: Share, then Add to Home Screen. On Android: the browser menu, then Add to Home screen. It then opens like an app.</div></section>';
   h+='<section class="block"><h2>Start over</h2><div class="row"><button class="btn danger" data-act="reset">Erase everything</button></div></section>';
   h+='<div class="note" style="text-align:center;padding:26px 0 8px">The Rui’s List · made for Rui · 12/2026</div>';
